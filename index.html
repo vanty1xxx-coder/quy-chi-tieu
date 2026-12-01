@@ -532,6 +532,15 @@ function nextDue(){
   let t=new Date(now.getFullYear(),now.getMonth(),d);if(t<today)t=new Date(now.getFullYear(),now.getMonth()+1,d);
   return{days:Math.round((t-today)/864e5),date:t};
 }
+async function deleteExpense(item,button){
+  const fundId=fid;
+  if(!user||!fundId||item.uid!==user.uid||button.disabled)return;
+  if(!confirm('Bạn có chắc muốn xóa khoản chi “'+item.name+'” trị giá '+vnd(item.amount)+'?\nThao tác này không thể hoàn tác.'))return;
+  if(!user||user.uid!==item.uid||fid!==fundId)return;
+  button.disabled=true;
+  try{await deleteDoc(doc(db,'funds',fundId,'expenses',item.id))}
+  catch(error){button.disabled=false;alert('Không xóa được khoản chi. Vui lòng thử lại.')}
+}
 function render(){
   if(!fund)return;
   if(!$('ov').classList.contains('hide'))$('ttl').textContent=fund.name||'Quỹ của mình';
@@ -552,7 +561,7 @@ function render(){
     li.querySelector('p').textContent=i.name;const dt=i.ts&&i.ts.toDate?i.ts.toDate():new Date(),p2=n=>String(n).padStart(2,'0');
     li.querySelector('small').textContent=name.split(' ').pop()+' · '+p2(dt.getDate())+'/'+p2(dt.getMonth()+1)+'/'+dt.getFullYear();
     li.querySelector('strong').textContent='−'+vnd(i.amount);
-    if(i.uid===user.uid){const b=document.createElement('button');b.className='x';b.textContent='×';b.setAttribute('aria-label','Xóa khoản chi');b.onclick=()=>deleteDoc(doc(db,'funds',fid,'expenses',i.id));li.appendChild(b)}
+    if(i.uid===user.uid){const b=document.createElement('button');b.className='x';b.textContent='×';b.setAttribute('aria-label','Xóa khoản chi');b.onclick=()=>deleteExpense(i,b);li.appendChild(b)}
     ul.appendChild(li);
   });
   renderChart();renderBalances();
@@ -560,3 +569,5 @@ function render(){
 </script>
 </body>
 </html>
+
+
