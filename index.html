@@ -106,6 +106,14 @@ li strong{font-weight:500;white-space:nowrap}
 .avatar-choice{width:100%;aspect-ratio:1;border:2px solid var(--line);background:var(--bg);border-radius:50%;font-size:30px;cursor:pointer;overflow:hidden}
 .avatar-choice[aria-pressed="true"]{border-color:var(--bar);box-shadow:0 0 0 2px var(--bar)}
 .avatar-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.history-tools{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.history-tools button[aria-pressed="true"]{background:var(--lav);color:var(--ink)}
+.history-entry{align-items:flex-start}.history-entry strong{white-space:normal}
+.history-tag{display:inline-block;border-radius:8px;padding:2px 7px;background:var(--mint);font-size:12px;margin-bottom:5px}
+.history-tag.deleted{background:var(--rose)}.history-tag.edited{background:var(--lav)}
+.history-before{color:var(--mute);font-size:13px;margin-top:4px;text-decoration:line-through}
+.expense-actions{display:flex;gap:0;flex:none}button:disabled{opacity:.5;cursor:wait}
+#edit-form{display:grid;gap:12px}
 </style>
 </head>
 <body>
@@ -113,7 +121,7 @@ li strong{font-weight:500;white-space:nowrap}
 <div id="v-login" class="center hide">
   <h1 class="serif" style="font-size:30px">Quỹ chi tiêu đôi</h1>
   <p class="mute">Ghi chi tiêu nhanh, cùng nhìn một quỹ.</p>
-  <div class="card"><button class="btn" id="b-google">Tiếp tục với Google</button><button class="btn alt" id="b-fb">Tiếp tục với Facebook</button><small id="login-err"></small><small class="mute">Phiên bản 4</small></div>
+  <div class="card"><button class="btn" id="b-google">Tiếp tục với Google</button><button class="btn alt" id="b-fb">Tiếp tục với Facebook</button><small id="login-err"></small><small class="mute">Phiên bản 5</small></div>
 </div>
 
 <div id="v-setup" class="center hide">
@@ -182,6 +190,20 @@ li strong{font-weight:500;white-space:nowrap}
       <div id="balance-detail" class="balance-detail" aria-live="polite"></div>
     </section>
   </div>
+  <div id="hist" class="hide">
+    <h2 class="serif">Lịch sử thay đổi</h2>
+    <p class="mute" style="font-size:13px">Xem khoản nào đã thêm, sửa hoặc xóa, ai thực hiện và lúc nào. Khoản đã xóa không tính vào số đã chi.</p>
+    <div class="history-tools" role="group" aria-label="Lọc lịch sử">
+      <button class="pill" data-history="all" aria-pressed="true">Tất cả</button>
+      <button class="pill" data-history="added" aria-pressed="false">Đã thêm</button>
+      <button class="pill" data-history="edited" aria-pressed="false">Đã sửa</button>
+      <button class="pill" data-history="deleted" aria-pressed="false">Đã xóa</button>
+    </div>
+    <input id="history-search" type="search" placeholder="Tìm tên khoản chi hoặc người ghi" aria-label="Tìm trong lịch sử">
+    <p id="history-count" class="mute" role="status" style="font-size:13px"></p>
+    <ul id="history-list"></ul>
+    <p class="mute" style="font-size:12px">Lịch sử thay đổi được lưu từ phiên bản 5. Các khoản đã bị xóa trước đó không thể hiển thị lại.</p>
+  </div>
 </main>
 <div class="scrim" id="scrim"></div>
 <nav class="drawer" id="drawer" aria-label="Menu" aria-hidden="true">
@@ -189,11 +211,12 @@ li strong{font-weight:500;white-space:nowrap}
   <button id="d-ov" class="on">📋 Tổng quan</button>
   <button id="d-ch">📊 Biểu đồ theo tháng</button>
   <button id="d-bal">💰 Số dư 12 tháng</button>
+  <button id="d-hist">🕘 Lịch sử thay đổi</button>
   <button id="d-avatar">🐾 Đổi ảnh đại diện</button>
   <button id="d-join">🔑 Nhập mã kết nối</button>
   <div class="sep"></div>
   <button id="d-out">Đăng xuất</button>
-  <small class="mute" style="margin:10px 12px 0">Phiên bản 4</small>
+  <small class="mute" style="margin:10px 12px 0">Phiên bản 5</small>
 </nav>
 <div class="dock"><div>
   <form class="box" id="f"><input id="in" placeholder="Ví dụ: cà phê 45k  hoặc  200000 đi chợ" autocomplete="off" aria-label="Nhập khoản chi"><button class="btn" type="submit">Ghi</button></form>
@@ -214,10 +237,21 @@ li strong{font-weight:500;white-space:nowrap}
     <div class="avatar-actions"><button class="btn alt" id="avatar-cancel">Đóng</button><button class="btn" id="avatar-save">Lưu ảnh</button></div>
   </div>
 </div>
+<div id="edit-dialog" class="avatar-dialog hide" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+  <div class="avatar-panel">
+    <h2 id="edit-title" class="serif" style="margin:0 0 14px">Sửa khoản chi</h2>
+    <form id="edit-form">
+      <label>Tên khoản chi<input id="edit-name" maxlength="200" required></label>
+      <label>Số tiền (đ)<input id="edit-amount" inputmode="decimal" placeholder="Ví dụ: 45k hoặc 45000" required></label>
+      <small id="edit-message" role="status"></small>
+      <div class="avatar-actions"><button type="button" class="btn alt" id="edit-cancel">Hủy</button><button type="submit" class="btn" id="edit-save">Lưu thay đổi</button></div>
+    </form>
+  </div>
+</div>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,GoogleAuthProvider,FacebookAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,updateDoc,addDoc,deleteDoc,collection,onSnapshot,query,orderBy,arrayUnion,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,collection,onSnapshot,query,orderBy,arrayUnion,serverTimestamp,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app=initializeApp({
   apiKey:"AIzaSyCW3VfAIq0PzYA0Bc2VPdupGXvNmNG3rv4",
@@ -242,9 +276,14 @@ function money(v){
 }
 function showSetup(fromApp){$('c-join').classList.remove('hide');$('c-create').classList.add('hide');$('b-back').classList.toggle('hide',!fromApp);$('setup-err').textContent='';show('v-setup')}
 const show=id=>['v-login','v-setup','v-app'].forEach(v=>$(v).classList.toggle('hide',v!==id));
-let user=null,fund=null,fid=null,items=[],unsubs=[];
+let user=null,fund=null,fid=null,items=[],expenseRecords=[],unsubs=[];
+let historyFilter='all',editingExpense=null;
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){
+  let refreshing=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!refreshing){refreshing=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
+}
 
 async function login(provider){
   $('login-err').textContent='';
@@ -262,7 +301,8 @@ $('b-fb').onclick=()=>login(new FacebookAuthProvider());
 const out=()=>signOut(auth);$('b-out1').onclick=out;$('b-out2').onclick=out;
 
 onAuthStateChanged(auth,async u=>{
-  unsubs.forEach(f=>f());unsubs=[];user=u;fid=null;fund=null;items=[];
+  unsubs.forEach(f=>f());unsubs=[];user=u;fid=null;fund=null;items=[];expenseRecords=[];editingExpense=null;
+  $('edit-dialog').classList.add('hide');$('avatar-dialog').classList.add('hide');$('history-list').textContent='';
   if(!u){show('v-login');return}
   const s=await getDoc(doc(db,'users',u.uid));
   if(s.exists()&&s.data().fundId)start(s.data().fundId);else showSetup(false);
@@ -288,11 +328,15 @@ $('b-join').onclick=async()=>{
 };
 
 function start(code){
-  unsubs.forEach(f=>f());unsubs=[];fund=null;items=[];
+  unsubs.forEach(f=>f());unsubs=[];fund=null;items=[];expenseRecords=[];editingExpense=null;
+  $('edit-dialog').classList.add('hide');$('history-search').value='';historyFilter='all';setTab('ov');
   $('b-back').classList.add('hide');$('setup-err').textContent='';
   fid=code;show('v-app');$('code').textContent='Mã kết nối: '+code;
   unsubs.push(onSnapshot(doc(db,'funds',code),s=>{fund=s.data();if(fund&&!fund.budgetPeriod&&!fund.budgets){const k=periodKey(periodStart(new Date(),fund.payDay||5));updateDoc(doc(db,'funds',code),{budgetPeriod:k,['budgets.'+k]:Number(fund.budget)||0}).catch(()=>{});}fillSettings();refreshMyAvatar();render()}));
-  unsubs.push(onSnapshot(query(collection(db,'funds',code,'expenses'),orderBy('ts','asc')),s=>{items=s.docs.map(d=>({id:d.id,...d.data()}));render()}));
+  unsubs.push(onSnapshot(query(collection(db,'funds',code,'expenses'),orderBy('ts','asc')),s=>{
+    if(fid!==code)return;
+    expenseRecords=s.docs.map(d=>({id:d.id,...d.data()}));items=expenseRecords.filter(i=>!i.deleted);render();
+  },()=>{$('hint').textContent='Không tải được khoản chi và lịch sử. Kiểm tra kết nối rồi tải lại trang.'}));
 }
 // Ảnh đại diện lưu theo thành viên trong quỹ, không cần Firebase Storage.
 const animalAvatars=['🐱','🐶','🐰','🐻','🐼','🦊','🐨','🐸','🐯','🐧'];
@@ -456,14 +500,15 @@ function setMenu(o){
   $('drawer').setAttribute('aria-hidden',!o);$('menu').setAttribute('aria-expanded',o);
 }
 function setTab(t){
-  $('ov').classList.toggle('hide',t!=='ov');$('ch').classList.toggle('hide',t!=='ch');$('bal').classList.toggle('hide',t!=='bal');
-  $('d-ov').classList.toggle('on',t==='ov');$('d-ch').classList.toggle('on',t==='ch');$('d-bal').classList.toggle('on',t==='bal');
-  $('ttl').textContent=t==='ov'?(fund?.name||'Quỹ của mình'):t==='ch'?'Biểu đồ theo tháng':'Số dư 12 tháng';
+  for(const id of ['ov','ch','bal','hist']){$(id).classList.toggle('hide',t!==id);$('d-'+id).classList.toggle('on',t===id)}
+  $('ttl').textContent=t==='ov'?(fund?.name||'Quỹ của mình'):t==='ch'?'Biểu đồ theo tháng':t==='bal'?'Số dư 12 tháng':'Lịch sử thay đổi';
+  if(t==='hist')renderHistory();
   setMenu(false);window.scrollTo(0,0);
 }
 $('menu').onclick=()=>setMenu(true);$('scrim').onclick=()=>setMenu(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
 $('d-ov').onclick=()=>setTab('ov');$('d-ch').onclick=()=>setTab('ch');$('d-bal').onclick=()=>setTab('bal');$('d-out').onclick=out;
+$('d-hist').onclick=()=>setTab('hist');
 $('d-join').onclick=()=>{setMenu(false);showSetup(true)};
 $('b-skip').onclick=()=>{if(fid&&fund)show('v-app');else{$('c-join').classList.add('hide');$('c-create').classList.remove('hide')}};
 $('b-back').onclick=()=>show('v-app');
@@ -520,12 +565,16 @@ function parse(t){
   return Number.isFinite(v)&&v>0&&n?{n:n[0].toUpperCase()+n.slice(1),a:Math.round(v)}:null;
 }
 $('f').onsubmit=async e=>{
-  e.preventDefault();const r=parse($('in').value.trim());
+  e.preventDefault();const input=$('in'),button=$('f').querySelector('button'),text=input.value.trim(),r=parse(text);
+  if(!user||!fid||button.disabled)return;
   if(!r){$('hint').textContent='Chưa đọc được. Thử: cà phê 45k hoặc 200000 đi chợ.';return}
-  $('in').value='';
-  try{await addDoc(collection(db,'funds',fid,'expenses'),{name:r.n,amount:r.a,uid:user.uid,ts:serverTimestamp()});
-    $('hint').textContent='Đã ghi “'+r.n+'” '+vnd(r.a)+'.'}
+  const fundId=fid,actor=user,ref=doc(collection(db,'funds',fundId,'expenses'));
+  button.disabled=true;
+  try{await setDoc(ref,{name:r.n,amount:r.a,uid:actor.uid,ts:serverTimestamp(),deleted:false,
+    history:{created:{action:'added',at:serverTimestamp(),actorUid:actor.uid,actorName:actor.displayName||'Mình',after:{name:r.n,amount:r.a}}}});
+    if(fid===fundId&&user?.uid===actor.uid){if(input.value.trim()===text)input.value='';$('hint').textContent='Đã ghi “'+r.n+'” '+vnd(r.a)+'.'}}
   catch(err){$('hint').textContent='Chưa ghi được, thử lại nhé.'}
+  finally{button.disabled=false}
 };
 function nextDue(){
   const now=new Date(),d=fund.payDay||5,today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -535,12 +584,91 @@ function nextDue(){
 async function deleteExpense(item,button){
   const fundId=fid;
   if(!user||!fundId||item.uid!==user.uid||button.disabled)return;
-  if(!confirm('Bạn có chắc muốn xóa khoản chi “'+item.name+'” trị giá '+vnd(item.amount)+'?\nThao tác này không thể hoàn tác.'))return;
+  if(!confirm('Xóa khoản chi “'+item.name+'” trị giá '+vnd(item.amount)+'?\nThông tin khoản chi vẫn được giữ trong Lịch sử thay đổi.'))return;
   if(!user||user.uid!==item.uid||fid!==fundId)return;
   button.disabled=true;
-  try{await deleteDoc(doc(db,'funds',fundId,'expenses',item.id))}
+  try{await changeExpense(item,'deleted');if(fid===fundId)$('hint').textContent='Đã xóa khoản chi. Bạn có thể xem lại trong Lịch sử thay đổi.'}
   catch(error){button.disabled=false;alert('Không xóa được khoản chi. Vui lòng thử lại.')}
 }
+// Lưu thay đổi ngay trong chứng từ chi, cùng một giao dịch Firestore.
+// Không cần tạo collection hoặc mở thêm quyền truy cập dữ liệu.
+function expenseValue(item){return{name:String(item.name||''),amount:Number(item.amount)||0}}
+async function changeExpense(item,action,after){
+  const fundId=fid,actor=user;
+  if(!actor||!fundId||item.uid!==actor.uid)throw Error('Không có quyền');
+  const ref=doc(db,'funds',fundId,'expenses',item.id),eventId=crypto.randomUUID();
+  await runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists())throw Error('Khoản chi không còn tồn tại');
+    const current=snap.data();
+    if(fid!==fundId||user?.uid!==actor.uid||current.uid!==actor.uid||current.deleted)throw Error('Khoản chi đã thay đổi');
+    if(action==='edited'&&(current.name!==item.name||current.amount!==item.amount))throw Error('Khoản chi vừa được sửa trên thiết bị khác. Đóng rồi mở lại để sửa.');
+    if(action==='edited'&&current.name===after.name&&current.amount===after.amount)return;
+    const event={action,at:serverTimestamp(),actorUid:actor.uid,actorName:actor.displayName||'Mình',before:expenseValue(current)};
+    if(action==='edited')event.after=after;
+    const patch={['history.'+eventId]:event,updatedAt:serverTimestamp()};
+    if(action==='deleted'){patch.deleted=true;patch.deletedAt=serverTimestamp()}
+    else{patch.name=after.name;patch.amount=after.amount}
+    tx.update(ref,patch);
+  });
+}
+function openEdit(item){
+  if(!user||item.uid!==user.uid)return;
+  editingExpense=item;$('edit-name').value=item.name;$('edit-amount').value=String(item.amount);
+  $('edit-message').textContent='';$('edit-dialog').classList.remove('hide');$('edit-name').focus();
+}
+function closeEdit(){if($('edit-save').disabled)return;editingExpense=null;$('edit-dialog').classList.add('hide')}
+$('edit-cancel').onclick=closeEdit;
+$('edit-dialog').onclick=e=>{if(e.target===$('edit-dialog'))closeEdit()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeEdit()});
+$('edit-form').onsubmit=async e=>{
+  e.preventDefault();const item=editingExpense,button=$('edit-save');
+  if(!item||button.disabled)return;
+  const name=$('edit-name').value.trim(),raw=$('edit-amount').value.trim();
+  const amount=/^\d[\d.,\s]*(?:tr|triệu|k|nghìn|ngàn|đ|d)?$/iu.test(raw)?money(raw):0;
+  if(!name||!Number.isSafeInteger(amount)||amount<=0){$('edit-message').textContent='Nhập tên khoản chi và số tiền lớn hơn 0.';return}
+  button.disabled=true;
+  try{await changeExpense(item,'edited',{name,amount});button.disabled=false;closeEdit();$('hint').textContent='Đã sửa khoản chi và lưu lịch sử.'}
+  catch(err){$('edit-message').textContent=err.message?.startsWith('Khoản chi')?err.message:'Chưa lưu được thay đổi. Hãy kiểm tra kết nối và thử lại.'}
+  finally{button.disabled=false}
+};
+function historyEntries(records){
+  const result=[];
+  for(const item of records){
+    const events=Object.entries(item.history||{});
+    for(const [key,event] of events){if(['added','edited','deleted'].includes(event.action))result.push({...event,id:item.id+':'+key})}
+    if(!events.some(([,e])=>e.action==='added')){
+      const earliest=events.slice().sort((a,b)=>historyTime(a[1].at)-historyTime(b[1].at))[0]?.[1];
+      result.push({id:item.id+':existing',action:'existing',at:item.ts,actorUid:item.uid,after:earliest?.before||expenseValue(item)});
+    }
+  }
+  return result.sort((a,b)=>historyTime(b.at)-historyTime(a.at)||a.id.localeCompare(b.id));
+}
+function historyTime(ts){return ts&&typeof ts.toMillis==='function'?ts.toMillis():0}
+function renderHistory(){
+  if(!fund)return;
+  document.querySelectorAll('[data-history]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.history===historyFilter)));
+  const search=$('history-search').value.trim().toLocaleLowerCase('vi');
+  const events=historyEntries(expenseRecords).filter(e=>{
+    const actor=e.actorName||fund.names?.[e.actorUid]||'Thành viên';
+    return(historyFilter==='all'||e.action===historyFilter)&&[e.before?.name,e.after?.name,actor].join(' ').toLocaleLowerCase('vi').includes(search);
+  });
+  $('history-count').textContent=events.length+' mục';const list=$('history-list');list.textContent='';
+  if(!events.length){const li=document.createElement('li');li.className='mute';li.textContent='Chưa có lịch sử phù hợp.';list.appendChild(li);return}
+  const labels={added:'Đã thêm',edited:'Đã sửa',deleted:'Đã xóa',existing:'Khoản đã có trước phiên bản 5'};
+  for(const event of events){
+    const li=document.createElement('li');li.className='history-entry';
+    const body=document.createElement('div'),tag=document.createElement('span');tag.className='history-tag '+event.action;tag.textContent=labels[event.action];
+    const value=event.after||event.before||{},title=document.createElement('p');
+    title.textContent=(value.name||'Khoản chi')+' · '+vnd(value.amount||0);body.append(tag,title);
+    if(event.action==='edited'&&event.before){const previous=document.createElement('p');previous.className='history-before';previous.textContent='Trước: '+event.before.name+' · '+vnd(event.before.amount);body.appendChild(previous)}
+    const meta=document.createElement('small'),date=event.at?.toDate?.();
+    meta.textContent=(event.actorName||fund.names?.[event.actorUid]||'Thành viên')+' · '+(date?date.toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Đang đồng bộ thời gian');
+    body.appendChild(meta);li.appendChild(body);list.appendChild(li);
+  }
+}
+document.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>{historyFilter=b.dataset.history;renderHistory()});
+$('history-search').oninput=renderHistory;
 function render(){
   if(!fund)return;
   if(!$('ov').classList.contains('hide'))$('ttl').textContent=fund.name||'Quỹ của mình';
@@ -561,13 +689,20 @@ function render(){
     li.querySelector('p').textContent=i.name;const dt=i.ts&&i.ts.toDate?i.ts.toDate():new Date(),p2=n=>String(n).padStart(2,'0');
     li.querySelector('small').textContent=name.split(' ').pop()+' · '+p2(dt.getDate())+'/'+p2(dt.getMonth()+1)+'/'+dt.getFullYear();
     li.querySelector('strong').textContent='−'+vnd(i.amount);
-    if(i.uid===user.uid){const b=document.createElement('button');b.className='x';b.textContent='×';b.setAttribute('aria-label','Xóa khoản chi');b.onclick=()=>deleteExpense(i,b);li.appendChild(b)}
+    if(i.uid===user.uid){
+      const actions=document.createElement('span');actions.className='expense-actions';
+      const edit=document.createElement('button');edit.className='x';edit.textContent='✎';edit.setAttribute('aria-label','Sửa khoản chi '+i.name);edit.onclick=()=>openEdit(i);
+      const b=document.createElement('button');b.className='x';b.textContent='×';b.setAttribute('aria-label','Xóa khoản chi '+i.name);b.onclick=()=>deleteExpense(i,b);actions.append(edit,b);li.appendChild(actions);
+    }
     ul.appendChild(li);
   });
-  renderChart();renderBalances();
+  renderChart();renderBalances();renderHistory();
 }
 </script>
 </body>
 </html>
+
+
+
 
 
